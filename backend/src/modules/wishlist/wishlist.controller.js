@@ -1,0 +1,70 @@
+import asyncHandler from "../../shared/utils/asyncHandler.js";
+import {
+    addWishlistService,
+    getWishlistService,
+    removeWishlistService,
+    toggleWishlistService,
+} from "./wishlist.service.js";
+
+export const addWishlistController =
+    asyncHandler(async (req, res) => {
+        const wishlist =
+            await addWishlistService(
+                req.user.userId,
+                req.body.product
+            );
+
+        return res.status(201).json({
+            success: true,
+            message:
+                "Product added to wishlist.",
+            data: wishlist,
+        });
+    });
+
+export const getWishlistController =
+    asyncHandler(async (req, res) => {
+        const wishlist =
+            await getWishlistService(
+                req.user.userId
+            );
+
+        return res.json({
+            success: true,
+            message:
+                "Wishlist fetched successfully.",
+            data: wishlist,
+        });
+    });
+
+export const removeWishlistController =
+    asyncHandler(async (req, res) => {
+        await removeWishlistService(
+            req.user.userId,
+            req.params.productId
+        );
+
+        return res.json({
+            success: true,
+            message:
+                "Product removed from wishlist.",
+        });
+    });
+
+export const toggleWishlistController =
+    asyncHandler(async (req, res) => {
+        const result =
+            await toggleWishlistService(
+                req.user.userId,
+                req.params.productId
+            );
+
+        return res.json({
+            success: true,
+            message: result.message,
+            data: {
+                wishlisted:
+                    result.wishlisted,
+            },
+        });
+    });
