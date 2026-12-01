@@ -1,6 +1,9 @@
 import Category from "./category.model.js";
 import Product from "../products/product.model.js";
 
+const escapeRegex = (value) =>
+    String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const createCategory = (payload) =>
     Category.create(payload);
 
@@ -9,16 +12,15 @@ export const getCategories = async ({
     limit = 10,
     search = "",
     status,
-}) => {
-
-    page = Number(page);
-    limit = Number(limit);
+} = {}) => {
+    const normalizedPage = Math.max(Number(page) || 1, 1);
+    const normalizedLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
 
     const query = {};
 
     if (search) {
         query.name = {
-            $regex: search,
+            $regex: escapeRegex(search),
             $options: "i",
         };
     }
@@ -27,42 +29,42 @@ export const getCategories = async ({
         query.status = status;
     }
 
-    const skip = (page - 1) * limit;
+    const skip = (normalizedPage - 1) * normalizedLimit;
 
     const [categories, totalDocs] =
         await Promise.all([
             Category.find(query)
                 .sort({ createdAt: -1 })
                 .skip(skip)
-                .limit(limit),
+                .limit(normalizedLimit),
             Category.countDocuments(query),
         ]);
 
-    const docs = await Promise.all(
-        categories.map(async (category) => {
+    const slugs = categories.map((category) => category.slug);
+    const counts = slugs.length
+        ? await Product.aggregate([
+            { $match: { category: { $in: slugs } } },
+            { $group: { _id: "$category", count: { $sum: 1 } } },
+        ])
+        : [];
 
-            const productCount =
-                await Product.countDocuments({
-                    category: category.slug,
-                });
+    const countMap = new Map(counts.map((entry) => [entry._id, entry.count]));
 
-            return {
-                ...category.toObject(),
-                productCount,
-            };
-        })
-    );
+    const docs = categories.map((category) => ({
+        ...category.toObject(),
+        productCount: countMap.get(category.slug) || 0,
+    }));
 
     return {
         docs,
         totalDocs,
-        page,
+        page: normalizedPage,
         totalPages: Math.ceil(
-            totalDocs / limit
+            totalDocs / normalizedLimit
         ),
-        hasPrevPage: page > 1,
+        hasPrevPage: normalizedPage > 1,
         hasNextPage:
-            page * limit < totalDocs,
+            normalizedPage * normalizedLimit < totalDocs,
     };
 };
 
