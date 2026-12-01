@@ -2,6 +2,14 @@ import User from "../users/user.model.js";
 import Product from "../products/product.model.js";
 import Order from "../orders/order.model.js";
 
+const PAID_ORDER_STATUSES = [
+    "CONFIRMED",
+    "PROCESSING",
+    "SHIPPED",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+];
+
 export const getDashboardStats = async () => {
     const [
         users,
@@ -26,7 +34,7 @@ export const getDashboardStats = async () => {
             {
                 $match: {
                     status: {
-                        $ne: "CANCELLED",
+                        $in: PAID_ORDER_STATUSES,
                     },
                 },
             },
@@ -56,7 +64,7 @@ export const getMonthlyRevenue = async () => {
         {
             $match: {
                 status: {
-                    $ne: "CANCELLED",
+                    $in: PAID_ORDER_STATUSES,
                 },
             },
         },
@@ -111,6 +119,13 @@ export const getLowStockProductsService = async () => {
 export const getTopProductsService = async () => {
     return await Order.aggregate([
         {
+            $match: {
+                status: {
+                    $in: PAID_ORDER_STATUSES,
+                },
+            },
+        },
+        {
             $unwind: "$items",
         },
         {
@@ -152,6 +167,13 @@ export const getTopProductsService = async () => {
 
 export const getTopCategoriesService = async () => {
     return await Order.aggregate([
+        {
+            $match: {
+                status: {
+                    $in: PAID_ORDER_STATUSES,
+                },
+            },
+        },
         {
             $unwind: "$items",
         },
