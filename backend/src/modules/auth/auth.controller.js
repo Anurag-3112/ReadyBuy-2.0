@@ -5,6 +5,8 @@ import {
 import {
     registerUser,
     loginUser,
+    refreshUserToken,
+    logoutUser,
 } from "./auth.service.js";
 
 export const register = asyncHandler(async (req, res) => {
@@ -27,6 +29,26 @@ export const login = asyncHandler(async (req, res) => {
         res,
         result,
         "Login successful"
+    );
+});
+
+export const refreshToken = asyncHandler(async (req, res) => {
+    const result = await refreshUserToken(req.body?.refreshToken);
+
+    successResponse(
+        res,
+        result,
+        "Token refreshed"
+    );
+});
+
+export const logout = asyncHandler(async (req, res) => {
+    await logoutUser(req.user.userId);
+
+    successResponse(
+        res,
+        null,
+        "Logged out successfully"
     );
 });
 
