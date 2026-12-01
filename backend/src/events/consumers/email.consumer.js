@@ -1,4 +1,5 @@
 import { getChannel } from "../../config/rabbitmq.js";
+import logger from "../../shared/logger/logger.js";
 
 export const startEmailConsumer = async () => {
     const channel = getChannel();
@@ -29,15 +30,21 @@ export const startEmailConsumer = async () => {
     channel.consume(
         queue,
         async (msg) => {
-            const order = JSON.parse(
-                msg.content.toString()
-            );
+            if (!msg) return;
+            try {
+                const event = JSON.parse(
+                    msg.content.toString()
+                );
 
-            console.log(
-                `Email sent for order ${order.orderId}`
-            );
+                if (event?.eventType === "ORDER_CONFIRMED" && event?.orderId) {
+                    logger.info(`Email notification queued for order ${event.orderId}`);
+                }
 
-            channel.ack(msg);
+                channel.ack(msg);
+            } catch (error) {
+                logger.error(`Email consumer failed: ${error.message}`);
+                channel.nack(msg, false, false);
+            }
         }
     );
 };
