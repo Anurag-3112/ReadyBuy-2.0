@@ -1,7 +1,8 @@
 import express from "express";
 import authenticate from "../../shared/middleware/auth.middleware.js";
-import authorize from "../../shared/middleware/role.middleware.js";
+import authorize from "../../shared/middleware/authorize.middleware.js";
 import validateRequest from "../../shared/middleware/validate.middleware.js";
+import upload from "../../shared/middleware/upload.middleware.js";
 import {
     createReviewSchema,
     updateReviewSchema,
@@ -29,19 +30,20 @@ router.get(
 );
 
 router.get(
-    "/:id",
-    getReviewByIdController
-);
-
-router.get(
     "/my/reviews",
     authenticate,
     getMyReviewsController
 );
 
+router.get(
+    "/:id",
+    getReviewByIdController
+);
+
 router.post(
     "/",
     authenticate,
+    upload.array("images", 5),
     validateRequest(createReviewSchema),
     createReviewController
 );
@@ -49,6 +51,7 @@ router.post(
 router.patch(
     "/:id",
     authenticate,
+    upload.array("images", 5),
     validateRequest(updateReviewSchema),
     updateReviewController
 );
