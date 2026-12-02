@@ -7,32 +7,17 @@ import Col from "react-bootstrap/Col";
 import Spinner from "react-bootstrap/Spinner";
 import ImageThumbnail from "../components/ImageThumbnail";
 
-const initialState = {
-    name: "",
-    description: "",
-    status: "ACTIVE",
-};
+const buildInitialForm = (initialData) => ({
+    name: initialData?.name || "",
+    description: initialData?.description || "",
+    status: initialData?.status || "ACTIVE",
+});
 
 const CategoryForm = ({ initialData, loading = false, onSubmit }) => {
-    const [form, setForm] = useState(initialState);
+    const [form, setForm] = useState(() => buildInitialForm(initialData));
     const [image, setImage] = useState(null);
-    const [preview, setPreview] = useState("");
+    const [preview, setPreview] = useState(() => initialData?.image || "");
     const [errors, setErrors] = useState({});
-
-    useEffect(() => {
-        if (initialData) {
-            setForm({
-                name: initialData.name || "",
-                description: initialData.description || "",
-                status: initialData.status || "ACTIVE",
-            });
-            setPreview(initialData.image || "");
-        } else {
-            setForm(initialState);
-            setImage(null);
-            setPreview("");
-        }
-    }, [initialData]);
 
     useEffect(() => {
         return () => {
