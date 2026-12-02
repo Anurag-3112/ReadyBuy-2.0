@@ -12,6 +12,11 @@ import {
 
 import authenticate from "../../shared/middleware/auth.middleware.js";
 import authorize from "../../shared/middleware/authorize.middleware.js";
+import validate from "../../shared/middleware/validate.middleware.js";
+import {
+    createCategorySchema,
+    updateCategorySchema,
+} from "./category.validation.js";
 
 const router = express.Router();
 
@@ -43,6 +48,7 @@ router.post(
     "/admin",
     authenticate,
     authorize("ADMIN"),
+    validate(createCategorySchema),
     createCategory
 );
 
@@ -50,6 +56,7 @@ router.put(
     "/admin/:id",
     authenticate,
     authorize("ADMIN"),
+    validate(updateCategorySchema),
     updateCategory
 );
 
