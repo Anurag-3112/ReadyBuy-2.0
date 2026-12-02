@@ -13,7 +13,8 @@ export const createReviewController = asyncHandler(
     async (req, res) => {
         const review = await createReviewService(
             req.user.userId,
-            req.body
+            req.body,
+            req.files
         );
 
         return res.status(201).json({
@@ -72,7 +73,8 @@ export const updateReviewController =
         const review = await updateReviewService(
             req.params.id,
             req.user.userId,
-            req.body
+            req.body,
+            req.files
         );
 
         return res.json({
