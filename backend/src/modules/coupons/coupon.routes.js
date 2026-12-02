@@ -71,6 +71,7 @@ router.post(
 router.post(
     "/:id/consume",
     authenticate,
+    authorize("ADMIN"),
     consumeCouponController
 );
 
