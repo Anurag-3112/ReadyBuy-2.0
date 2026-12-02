@@ -1,5 +1,9 @@
 
 import {
+    processOnePendingRefund,
+} from "./refund-execution.service.js";
+
+import {
     reconcileOneStaleRefund,
 } from "./refund-reconciliation.service.js";
 
@@ -9,6 +13,7 @@ import {
 
 import logger from "../../shared/logger/logger.js";
 
+const DEFAULT_EXECUTION_POLL_INTERVAL_MS = 5000;
 const DEFAULT_RECOVERY_POLL_INTERVAL_MS = 5000;
 const DEFAULT_STATUS_POLL_INTERVAL_MS = 5000;
 
@@ -71,6 +76,7 @@ const runWorkerLoop = async ({
 };
 
 export const startRefundWorker = ({
+    executionPollIntervalMs = DEFAULT_EXECUTION_POLL_INTERVAL_MS,
     recoveryPollIntervalMs = DEFAULT_RECOVERY_POLL_INTERVAL_MS,
     statusPollIntervalMs = DEFAULT_STATUS_POLL_INTERVAL_MS,
 } = {}) => {
@@ -78,6 +84,15 @@ export const startRefundWorker = ({
         logger.warn("Refund worker is already running");
 
         return stopRefundWorker;
+    }
+
+    if (
+        !Number.isFinite(executionPollIntervalMs) ||
+        executionPollIntervalMs < 1
+    ) {
+        throw new Error(
+            "executionPollIntervalMs must be a positive number"
+        );
     }
 
     if (
@@ -101,11 +116,18 @@ export const startRefundWorker = ({
     stopRequested = false;
 
     logger.info("Starting refund worker", {
+        executionPollIntervalMs,
         recoveryPollIntervalMs,
         statusPollIntervalMs,
     });
 
     workerPromise = Promise.all([
+        runWorkerLoop({
+            name: "Refund execution worker",
+            processTask: processOnePendingRefund,
+            pollIntervalMs: executionPollIntervalMs,
+        }),
+
         runWorkerLoop({
             name: "Refund recovery worker",
             processTask: reconcileOneStaleRefund,
