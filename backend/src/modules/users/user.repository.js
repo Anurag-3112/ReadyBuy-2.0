@@ -1,11 +1,14 @@
 import User from "./user.model.js";
 
+const escapeRegex = (value) =>
+    String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const createUser = async (userData) => {
     return User.create(userData);
 };
 
 export const findUserByEmail = async (email) => {
-    return User.findOne({ email }).select(
+    return User.findOne({ email: String(email).trim().toLowerCase() }).select(
         "+password"
     );
 };
@@ -14,84 +17,29 @@ export const findUserById = async (id) => {
     return User.findById(id);
 };
 
-export const getUsers = async ({
-    page = 1,
-    limit = 10,
-    search = "",
-    role,
-    status,
-}) => {
-    const query = {};
-
-    if (search) {
-        query.$or = [
-            {
-                name: {
-                    $regex: search,
-                    $options: "i",
-                },
-            },
-            {
-                email: {
-                    $regex: search,
-                    $options: "i",
-                },
-            },
-        ];
-    }
-
-    if (role) {
-        query.role = role;
-    }
-
-    if (status) {
-        query.status = status;
-    }
-
-    const skip = (page - 1) * limit;
-
-    const [docs, totalDocs] =
-        await Promise.all([
-            User.find(query)
-                .sort({ createdAt: -1 })
-                .skip(skip)
-                .limit(limit),
-            User.countDocuments(query),
-        ]);
-
-    return {
-        docs,
-        totalDocs,
-        page,
-        totalPages: Math.ceil(
-            totalDocs / limit
-        ),
-        hasNextPage:
-            page * limit < totalDocs,
-        hasPrevPage: page > 1,
-    };
-};
-
 export const findUsers = async ({
     page = 1,
     limit = 10,
     search = "",
     role,
     status,
-}) => {
+} = {}) => {
+    const normalizedPage = Math.max(Number(page) || 1, 1);
+    const normalizedLimit = Math.min(Math.max(Number(limit) || 10, 1), 100);
     const query = {};
 
     if (search) {
+        const safeSearch = escapeRegex(search);
         query.$or = [
             {
                 name: {
-                    $regex: search,
+                    $regex: safeSearch,
                     $options: "i",
                 },
             },
             {
                 email: {
-                    $regex: search,
+                    $regex: safeSearch,
                     $options: "i",
                 },
             },
@@ -106,29 +54,31 @@ export const findUsers = async ({
         query.status = status;
     }
 
-    const skip = (page - 1) * limit;
+    const skip = (normalizedPage - 1) * normalizedLimit;
 
     const [docs, totalDocs] =
         await Promise.all([
             User.find(query)
                 .sort({ createdAt: -1 })
                 .skip(skip)
-                .limit(limit),
+                .limit(normalizedLimit),
             User.countDocuments(query),
         ]);
 
     return {
         docs,
         totalDocs,
-        page,
+        page: normalizedPage,
         totalPages: Math.ceil(
-            totalDocs / limit
+            totalDocs / normalizedLimit
         ),
         hasNextPage:
-            page * limit < totalDocs,
-        hasPrevPage: page > 1,
+            normalizedPage * normalizedLimit < totalDocs,
+        hasPrevPage: normalizedPage > 1,
     };
 };
+
+export const getUsers = findUsers;
 
 export const updateUserRole = (
     id,
