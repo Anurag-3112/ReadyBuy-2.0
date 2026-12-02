@@ -229,6 +229,10 @@ const createOrderService = async (userId, checkoutData = {}) => {
                     },
                     session
                 );
+
+                if (coupon?._id) {
+                    await consumeCouponService(coupon._id, session);
+                }
             });
 
             orderConfirmed = true;
@@ -327,6 +331,16 @@ const getRecentOrdersService = async (limit = 10) => {
     return getRecentOrders(limit);
 };
 
+const ALLOWED_STATUS_TRANSITIONS = {
+    PENDING: ["CONFIRMED", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
+    CONFIRMED: ["PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
+    PROCESSING: ["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
+    SHIPPED: ["OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"],
+    OUT_FOR_DELIVERY: ["DELIVERED", "CANCELLED"],
+    DELIVERED: [],
+    CANCELLED: [],
+};
+
 const updateOrderStatusService = async (
     orderId,
     status
@@ -352,6 +366,35 @@ const updateOrderStatusService = async (
             "Delivered order cannot be modified",
             400
         );
+    }
+
+    if (order.status === "CANCELLED") {
+        throw new AppError(
+            "Cancelled order cannot be modified",
+            400
+        );
+    }
+
+    if (order.status === status) {
+        return order;
+    }
+
+    const allowedNext = ALLOWED_STATUS_TRANSITIONS[order.status] || [];
+    if (!allowedNext.includes(status)) {
+        throw new AppError(
+            `Cannot transition order from ${order.status} to ${status}`,
+            409
+        );
+    }
+
+    if (status === "CANCELLED" && order.status === "PENDING") {
+        try {
+            await releaseReservation(orderId);
+        } catch (error) {
+            if (error?.code !== "RESERVATION_NOT_FOUND") {
+                throw error;
+            }
+        }
     }
 
     return updateOrderStatus(
