@@ -3,17 +3,29 @@ import mongoose from "mongoose";
 import {
     reserveSizeStock,
 } from "../products/product.repository.js";
+import { deleteCachePattern } from "../products/product.cache.js";
 
 import {
     createReservation,
     findReservationByOrderId,
 } from "./reservation.repository.js";
 
+const RESERVATION_ERROR_STATUS = {
+    INSUFFICIENT_STOCK: 409,
+    IDEMPOTENCY_CONFLICT: 409,
+    RESERVATION_CONFLICT: 409,
+    INVALID_RESERVATION_TRANSITION: 409,
+    INVENTORY_RELEASE_FAILED: 409,
+    INVENTORY_COMMIT_FAILED: 409,
+    RESERVATION_NOT_FOUND: 404,
+};
+
 export class InventoryReservationError extends Error {
     constructor(message, code = "INVENTORY_RESERVATION_FAILED") {
         super(message);
         this.name = "InventoryReservationError";
         this.code = code;
+        this.statusCode = RESERVATION_ERROR_STATUS[code] || 400;
     }
 }
 
@@ -163,6 +175,8 @@ export const reserveOrderInventory = async ({
                 session
             );
         });
+
+        await deleteCachePattern("products:*").catch(() => {});
 
         return reservation;
     } catch (error) {
