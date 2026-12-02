@@ -36,7 +36,7 @@ describe("inventory retry publisher", () => {
         getConfirmChannel.mockReturnValue(channel);
 
         msg = {
-            content: Buffer.from('{"orderId":"order-1"}'),
+            content: Buffer.from("{\"orderId\":\"order-1\"}"),
             properties: {
                 messageId: "event-1",
                 type: "ORDER_CONFIRMED",
