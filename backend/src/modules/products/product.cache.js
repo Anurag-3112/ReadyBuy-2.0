@@ -26,3 +26,22 @@ export const deleteCache = async (key) => {
 
     await redis.del(key);
 };
+
+export const deleteCachePattern = async (pattern = "products:*") => {
+    if (!redis) return;
+
+    let cursor = "0";
+    do {
+        const [nextCursor, keys] = await redis.scan(
+            cursor,
+            "MATCH",
+            pattern,
+            "COUNT",
+            100
+        );
+        cursor = nextCursor;
+        if (keys.length > 0) {
+            await redis.del(...keys);
+        }
+    } while (cursor !== "0");
+};
