@@ -1,6 +1,7 @@
 
 import Reservation from "./reservation.model.js";
 import { expireReservation } from "./reservation.lifecycle.service.js";
+import { cancelPendingOrder } from "../orders/order.repository.js";
 import logger from "../../shared/logger/logger.js";
 
 export const processExpiredReservations = async ({
@@ -26,11 +27,11 @@ export const processExpiredReservations = async ({
 
     for (const reservation of expiredReservations) {
         try {
-            const result = await expireReservation(
-                reservation.order.toString()
-            );
+            const orderId = reservation.order.toString();
+            const result = await expireReservation(orderId);
 
             if (result.status === "EXPIRED" && !result.notExpired) {
+                await cancelPendingOrder(orderId);
                 results.expired++;
             } else {
                 results.skipped++;
