@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+    processOnePendingRefund: vi.fn(),
     reconcileOneStaleRefund: vi.fn(),
     pollOneInitiatedRefund: vi.fn(),
     loggerInfo: vi.fn(),
@@ -8,6 +9,9 @@ const mocks = vi.hoisted(() => ({
     loggerError: vi.fn(),
 }));
 
+vi.mock("../../src/modules/refunds/refund-execution.service.js", () => ({
+    processOnePendingRefund: mocks.processOnePendingRefund,
+}));
 vi.mock("../../src/modules/refunds/refund-reconciliation.service.js", () => ({
     reconcileOneStaleRefund: mocks.reconcileOneStaleRefund,
 }));
@@ -42,6 +46,7 @@ describe("Refund worker", () => {
         vi.resetModules();
         vi.useRealTimers();
 
+        mocks.processOnePendingRefund.mockResolvedValue({ processed: false });
         mocks.reconcileOneStaleRefund.mockResolvedValue({ processed: false });
         mocks.pollOneInitiatedRefund.mockResolvedValue({ processed: false });
 
@@ -50,12 +55,14 @@ describe("Refund worker", () => {
         ));
     });
 
-    it("starts both recovery and status-polling loops", async () => {
+    it("starts execution, recovery, and status-polling loops", async () => {
         const stop = startRefundWorker({
+            executionPollIntervalMs: 10_000,
             recoveryPollIntervalMs: 10_000,
             statusPollIntervalMs: 10_000,
         });
 
+        expect(mocks.processOnePendingRefund).toHaveBeenCalledOnce();
         expect(mocks.reconcileOneStaleRefund).toHaveBeenCalledOnce();
         expect(mocks.pollOneInitiatedRefund).toHaveBeenCalledOnce();
         await stop();
@@ -66,6 +73,7 @@ describe("Refund worker", () => {
         const secondStop = startRefundWorker();
 
         expect(secondStop).toBe(firstStop);
+        expect(mocks.processOnePendingRefund).toHaveBeenCalledOnce();
         expect(mocks.reconcileOneStaleRefund).toHaveBeenCalledOnce();
         expect(mocks.pollOneInitiatedRefund).toHaveBeenCalledOnce();
         expect(mocks.loggerWarn).toHaveBeenCalledWith(
@@ -75,8 +83,9 @@ describe("Refund worker", () => {
         await firstStop();
     });
 
-    it("stops both loops when the returned stop function is called", async () => {
+    it("stops all loops when the returned stop function is called", async () => {
         const stop = startRefundWorker({
+            executionPollIntervalMs: 10_000,
             recoveryPollIntervalMs: 10_000,
             statusPollIntervalMs: 10_000,
         });
@@ -84,6 +93,7 @@ describe("Refund worker", () => {
         await stop();
         await flushMicrotasks();
 
+        expect(mocks.processOnePendingRefund).toHaveBeenCalledOnce();
         expect(mocks.reconcileOneStaleRefund).toHaveBeenCalledOnce();
         expect(mocks.pollOneInitiatedRefund).toHaveBeenCalledOnce();
         expect(mocks.loggerInfo).toHaveBeenCalledWith("Refund worker stopped");
@@ -91,6 +101,7 @@ describe("Refund worker", () => {
 
     it("wakes sleeping loops during shutdown", async () => {
         const stop = startRefundWorker({
+            executionPollIntervalMs: 60_000,
             recoveryPollIntervalMs: 60_000,
             statusPollIntervalMs: 60_000,
         });
@@ -98,15 +109,18 @@ describe("Refund worker", () => {
         await flushMicrotasks();
         await stop();
 
+        expect(mocks.processOnePendingRefund).toHaveBeenCalledOnce();
         expect(mocks.reconcileOneStaleRefund).toHaveBeenCalledOnce();
         expect(mocks.pollOneInitiatedRefund).toHaveBeenCalledOnce();
         expect(mocks.loggerInfo).toHaveBeenCalledWith("Refund worker stopped");
     });
 
     it("waits for in-flight processing before resolving shutdown", async () => {
+        const execution = deferred();
         const recovery = deferred();
         const polling = deferred();
 
+        mocks.processOnePendingRefund.mockReturnValue(execution.promise);
         mocks.reconcileOneStaleRefund.mockReturnValue(recovery.promise);
         mocks.pollOneInitiatedRefund.mockReturnValue(polling.promise);
 
@@ -114,6 +128,10 @@ describe("Refund worker", () => {
         let shutdownResolved = false;
         const shutdown = stop().then(() => { shutdownResolved = true; });
 
+        await flushMicrotasks();
+        expect(shutdownResolved).toBe(false);
+
+        execution.resolve({ processed: true });
         await flushMicrotasks();
         expect(shutdownResolved).toBe(false);
 
@@ -134,6 +152,7 @@ describe("Refund worker", () => {
             .mockResolvedValue({ processed: false });
 
         const stop = startRefundWorker({
+            executionPollIntervalMs: 100,
             recoveryPollIntervalMs: 100,
             statusPollIntervalMs: 100,
         });
@@ -153,6 +172,10 @@ describe("Refund worker", () => {
     });
 
     it.each([
+        ["executionPollIntervalMs", { executionPollIntervalMs: 0 }],
+        ["executionPollIntervalMs", { executionPollIntervalMs: -1 }],
+        ["executionPollIntervalMs", { executionPollIntervalMs: Number.NaN }],
+        ["executionPollIntervalMs", { executionPollIntervalMs: Number.POSITIVE_INFINITY }],
         ["recoveryPollIntervalMs", { recoveryPollIntervalMs: 0 }],
         ["recoveryPollIntervalMs", { recoveryPollIntervalMs: -1 }],
         ["recoveryPollIntervalMs", { recoveryPollIntervalMs: Number.NaN }],
@@ -165,6 +188,7 @@ describe("Refund worker", () => {
         expect(() => startRefundWorker(options)).toThrow(
             `${optionName} must be a positive number`
         );
+        expect(mocks.processOnePendingRefund).not.toHaveBeenCalled();
         expect(mocks.reconcileOneStaleRefund).not.toHaveBeenCalled();
         expect(mocks.pollOneInitiatedRefund).not.toHaveBeenCalled();
     });
