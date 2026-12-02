@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Review } from "./review.model.js";
 
 export const createReviewRepository = async (payload) => {
@@ -99,10 +100,18 @@ export const deleteReviewRepository = async (
 
 export const getProductReviewStatsRepository =
     async (productId) => {
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            return {
+                averageRating: 0,
+                reviewCount: 0,
+            };
+        }
+
+        const objectId = new mongoose.Types.ObjectId(productId);
         const stats = await Review.aggregate([
             {
                 $match: {
-                    product: productId,
+                    product: objectId,
                     status: "ACTIVE",
                 },
             },
@@ -129,10 +138,15 @@ export const getProductReviewStatsRepository =
 
 export const getRatingDistributionRepository =
     async (productId) => {
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            return [];
+        }
+
+        const objectId = new mongoose.Types.ObjectId(productId);
         return await Review.aggregate([
             {
                 $match: {
-                    product: productId,
+                    product: objectId,
                     status: "ACTIVE",
                 },
             },
