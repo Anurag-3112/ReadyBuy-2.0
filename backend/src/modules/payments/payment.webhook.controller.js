@@ -22,14 +22,6 @@ export const razorpayWebhook = async (
 
         const rawBody = req.rawBody;
 
-        console.log(
-            "WEBHOOK SECRET:",
-            JSON.stringify(process.env.RAZORPAY_WEBHOOK_SECRET)
-        );
-        console.log("RAW BODY:", JSON.stringify(rawBody.toString("utf8")));
-        console.log("RAW BODY LENGTH:", rawBody.length);
-        console.log("RECEIVED SIGNATURE:", signature);
-
         if (!Buffer.isBuffer(rawBody) || rawBody.length === 0) {
             return res.status(400).json({
                 success: false,
