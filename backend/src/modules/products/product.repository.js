@@ -70,7 +70,7 @@ export const getProducts = async ({
 
         case "rating":
             sortOption = {
-                rating: -1,
+                "rating.average": -1,
             };
             break;
 
@@ -106,13 +106,37 @@ export const decrementStock =
             }
         );
 
-export const reserveSizeStock = (
+const syncProductTotalStockFromSizes = async (product, session = null) => {
+    if (!product) {
+        return null;
+    }
+
+    const totalStock = (product.sizes || []).reduce(
+        (sum, entry) => sum + (Number(entry.stock) || 0),
+        0
+    );
+
+    return Product.findByIdAndUpdate(
+        product._id,
+        {
+            $set: {
+                stock: totalStock,
+            },
+        },
+        {
+            returnDocument: "after",
+            ...(session ? { session } : {}),
+        }
+    );
+};
+
+export const reserveSizeStock = async (
     productId,
     size,
     quantity,
     session = null
 ) => {
-    const query = Product.findOneAndUpdate(
+    const updated = await Product.findOneAndUpdate(
         {
             _id: productId,
             status: "ACTIVE",
@@ -136,7 +160,7 @@ export const reserveSizeStock = (
         }
     );
 
-    return query;
+    return syncProductTotalStockFromSizes(updated, session);
 };
 
 export const commitReservedSizeStock = (
@@ -167,13 +191,13 @@ export const commitReservedSizeStock = (
         }
     );
 
-export const releaseReservedSizeStock = (
+export const releaseReservedSizeStock = async (
     productId,
     size,
     quantity,
     session = null
-) =>
-    Product.findOneAndUpdate(
+) => {
+    const updated = await Product.findOneAndUpdate(
         {
             _id: productId,
             sizes: {
@@ -196,15 +220,5 @@ export const releaseReservedSizeStock = (
         }
     );
 
-export const findPaymentByOrderId = (
-    orderId,
-    session = null
-) => {
-    const query = Payment.findOne({ order: orderId });
-
-    if (session) {
-        query.session(session);
-    }
-
-    return query;
+    return syncProductTotalStockFromSizes(updated, session);
 };
