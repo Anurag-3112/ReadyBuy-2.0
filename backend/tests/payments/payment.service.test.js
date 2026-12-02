@@ -402,7 +402,7 @@ describe("Payment service", () => {
     });
 
     it("accepts a valid webhook signature", () => {
-        const rawBody = Buffer.from('{"event":"payment.captured"}');
+        const rawBody = Buffer.from("{\"event\":\"payment.captured\"}");
 
         const signature = crypto
             .createHmac("sha256", "unit_test_webhook_secret")
@@ -417,7 +417,7 @@ describe("Payment service", () => {
     it("rejects an invalid webhook signature", () => {
         expect(() =>
             verifyWebhookSignature({
-                rawBody: Buffer.from('{"event":"payment.captured"}'),
+                rawBody: Buffer.from("{\"event\":\"payment.captured\"}"),
                 signature: "invalid-signature",
             })
         ).toThrow("Invalid Razorpay webhook signature");
