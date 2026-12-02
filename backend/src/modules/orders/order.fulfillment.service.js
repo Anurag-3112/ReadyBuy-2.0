@@ -12,10 +12,10 @@ export const fulfillOrder = async (orderId, userId) => {
         throw new AppError("Order not found", 404);
     }
 
-    if (
-        order.user._id?.toString() !==
-        userId.toString()
-    ) {
+    const ownerId =
+        order.user?._id?.toString() ?? order.user?.toString();
+
+    if (ownerId !== userId.toString()) {
         throw new AppError("Unauthorized", 403);
     }
 
