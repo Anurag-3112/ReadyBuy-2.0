@@ -5,6 +5,7 @@ import {
   commitReservedSizeStock,
   releaseReservedSizeStock,
 } from "../products/product.repository.js";
+import { deleteCachePattern } from "../products/product.cache.js";
 
 import {
   findReservationByOrderId,
@@ -223,6 +224,10 @@ export const finalizeReservation = async ({
         session,
       });
     });
+
+    if (result && !result.alreadyFinalized) {
+      await deleteCachePattern("products:*").catch(() => {});
+    }
 
     return result;
   } finally {
