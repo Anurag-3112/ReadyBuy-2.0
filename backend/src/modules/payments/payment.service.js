@@ -5,9 +5,10 @@ import config from "../../config/env.js";
 import { fulfillOrder } from "../orders/order.fulfillment.service.js";
 import { cancelPendingOrder, confirmPendingOrder, findOrderById } from "../orders/order.repository.js";
 import { createPayment, findPaymentByOrderId, findPaymentByGatewayOrderId, markPaymentAsPaid, updatePayment } from "./payment.repository.js";
-import { findEventById, createEvent, markEventProcessed, markEventFailed, claimEvent } from "./payment-event.repository.js";
+import { markEventProcessed, markEventFailed, claimEvent } from "./payment-event.repository.js";
 import { consumeCouponService } from "../coupons/coupon.service.js";
 import { finalizeReservationInSession } from "../reservations/reservation.lifecycle.service.js";
+import { deleteCachePattern } from "../products/product.cache.js";
 import { createOutboxEvent, } from "../outbox/outbox-event.repository.js";
 import { createRefundReconciliation, findRefundReconciliationByPayment, } from "../refunds/refund-reconciliation.repository.js";
 import getRazorpayClient from "../../config/razorpay-client.js";
@@ -250,7 +251,7 @@ export const finalizeSuccessfulPayment = async ({ payment, razorpayPaymentId, ra
                     payload: {
                         orderId: currentPayment.order.toString(),
                         items: confirmedOrder.items.map((item) => ({
-                            product: item.product.toString(),
+                            product: (item.product?._id ?? item.product).toString(),
                             size: item.size,
                             quantity: item.quantity,
                         })),
@@ -258,6 +259,13 @@ export const finalizeSuccessfulPayment = async ({ payment, razorpayPaymentId, ra
                 },
                 session
             );
+
+            if (currentPayment.status !== "PAID" && confirmedOrder.coupon) {
+                await consumeCouponService(
+                    confirmedOrder.coupon?._id ?? confirmedOrder.coupon,
+                    session
+                );
+            }
 
             transactionResult = {
                 payment: updatedPayment,
@@ -276,6 +284,8 @@ export const finalizeSuccessfulPayment = async ({ payment, razorpayPaymentId, ra
     }
 
     if (transactionResult.reservationExpired) {
+        await deleteCachePattern("products:*").catch(() => {});
+
         return {
             payment: transactionResult.payment,
             order: transactionResult.order,
@@ -283,10 +293,6 @@ export const finalizeSuccessfulPayment = async ({ payment, razorpayPaymentId, ra
             requiresRefundReconciliation: true,
             message: "Payment was captured after inventory reservation expiry. The order was not fulfilled and requires refund reconciliation.",
         };
-    }
-
-    if (transactionResult.paymentWasJustPaid && transactionResult.order.coupon) {
-        await consumeCouponService(transactionResult.order.coupon);
     }
 
     const fulfillment = await fulfillOrder(transactionResult.payment.order, transactionResult.payment.user);
@@ -472,7 +478,12 @@ export const processWebhook = async ({
                 }
             }
 
-            await finalizeSuccessfulPayment({ payment });
+            await finalizeSuccessfulPayment({
+                payment,
+                razorpayPaymentId:
+                    payload?.payload?.payment?.entity?.id ||
+                    payment.gatewayPaymentId,
+            });
         }
 
         const completedEvent = await markEventProcessed({
