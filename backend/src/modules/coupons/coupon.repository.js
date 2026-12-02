@@ -29,8 +29,14 @@ export const deleteCouponRepository = async (id) => {
     return await Coupon.findByIdAndDelete(id);
 };
 
-export const incrementCouponUsageRepository = async (id) => {
-    return await Coupon.findOneAndUpdate(
+const escapeRegex = (value) =>
+    String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const incrementCouponUsageRepository = async (
+    id,
+    session = null
+) => {
+    const query = Coupon.findOneAndUpdate(
         {
             _id: id,
             $expr: {
@@ -46,9 +52,12 @@ export const incrementCouponUsageRepository = async (id) => {
             },
         },
         {
-            new: true,
+            returnDocument: "after",
+            ...(session ? { session } : {}),
         }
     );
+
+    return await query;
 };
 
 export const getCouponsRepository = async ({
@@ -65,16 +74,17 @@ export const getCouponsRepository = async ({
     }
 
     if (search) {
+        const safeSearch = escapeRegex(search);
         filter.$or = [
             {
                 code: {
-                    $regex: search,
+                    $regex: safeSearch,
                     $options: "i",
                 },
             },
             {
                 description: {
-                    $regex: search,
+                    $regex: safeSearch,
                     $options: "i",
                 },
             },
