@@ -1,5 +1,4 @@
 import asyncHandler from "../../shared/utils/asyncHandler.js";
-import redis from "../../config/redis.js";
 
 import {
     createProductService,
@@ -60,7 +59,8 @@ export const updateProduct =
         const product =
             await updateProductService(
                 req.params.id,
-                req.body
+                req.body,
+                req.files
             );
 
         return res.status(200).json({
