@@ -203,10 +203,14 @@ export const applyCouponService = async ({
     };
 };
 
-export const consumeCouponService = async (couponId) => {
+export const consumeCouponService = async (
+    couponId,
+    session = null
+) => {
     const coupon =
         await incrementCouponUsageRepository(
-            couponId
+            couponId,
+            session
         );
 
     if (!coupon) {
