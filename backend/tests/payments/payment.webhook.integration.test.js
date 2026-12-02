@@ -133,7 +133,7 @@ describe("Razorpay webhook HTTP integration", () => {
     });
 
     it("rejects malformed JSON even when its signature is valid", async () => {
-        const rawBody = Buffer.from('{"event":');
+        const rawBody = Buffer.from("{\"event\":");
 
         const response = await sendWebhook({
             rawBody,
