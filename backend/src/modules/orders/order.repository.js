@@ -1,5 +1,9 @@
 
+import mongoose from "mongoose";
 import Order from "./order.model.js";
+
+const escapeRegex = (value) =>
+    String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const populateOrder = (query) => {
     return query
@@ -94,11 +98,22 @@ const findAllOrders = async (query = {}) => {
     }
 
     if (search) {
-        filter.$or = [
-            {
-                _id: search,
-            },
+        const trimmed = String(search).trim();
+        const safeRegex = {
+            $regex: escapeRegex(trimmed),
+            $options: "i",
+        };
+        const orFilters = [
+            { "shippingAddress.fullName": safeRegex },
+            { "shippingAddress.phone": safeRegex },
+            { couponCode: safeRegex },
         ];
+
+        if (mongoose.Types.ObjectId.isValid(trimmed)) {
+            orFilters.unshift({ _id: trimmed });
+        }
+
+        filter.$or = orFilters;
     }
 
     const skip =
