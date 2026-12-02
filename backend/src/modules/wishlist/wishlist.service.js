@@ -93,6 +93,14 @@ export const toggleWishlistService =
             };
         }
 
+        const product = await Product.findById(productId);
+        if (!product) {
+            throw new AppError(
+                "Product not found.",
+                404
+            );
+        }
+
         await addWishlistRepository({
             user: userId,
             product: productId,
