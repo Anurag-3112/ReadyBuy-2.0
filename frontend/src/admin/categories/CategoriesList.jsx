@@ -1,53 +1,33 @@
 import { useState } from "react";
-
 import Button from "react-bootstrap/Button";
-
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "react-toastify";
 
 import CategoryTable from "./CategoryTable";
 import CategoryModal from "./CategoryModal";
 import CategoryFilters from "./CategoryFilters";
+import DeleteCategoryModal from "./DeleteCategoryModal";
 
 import LoadingState from "../components/LoadingState";
 import EmptyState from "../components/EmptyState";
 import PageHeader from "../components/PageHeader";
-import ConfirmDeleteModal from "../components/ConfirmDeleteModal";
 import PaginationControls from "../components/PaginationControls";
 
-import {
-    getCategories,
-    deleteCategory,
-} from "../services/category.admin.service";
+import { getCategories } from "../services/category.admin.service";
 
 const CategoriesList = () => {
-
+    const queryClient = useQueryClient();
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
     const [showModal, setShowModal] = useState(false);
-    const [selectedCategory, setSelectedCategory,] = useState(null);
-    const [deleteCategoryItem, setDeleteCategoryItem,] = useState(null);
+    const [selectedCategory, setSelectedCategory] = useState(null);
+    const [deleteCategoryItem, setDeleteCategoryItem] = useState(null);
 
-    const {
-        data,
-        isLoading,
-        isError,
-    } = useQuery({
-
-        queryKey: [
-            "categories",
-            page,
-            search,
-            status,
-        ],
-
-        queryFn: () =>
-            getCategories({
-                page,
-                search,
-                status,
-            }),
-
+    const { data, isLoading, isError } = useQuery({
+        queryKey: ["categories", page, search, status],
+        queryFn: () => getCategories({ page, search, status }),
+        placeholderData: (previousData) => previousData,
     });
 
     if (isLoading) {
@@ -63,20 +43,8 @@ const CategoriesList = () => {
         );
     }
 
-    const categories =
-        data?.docs || [];
+    const categories = Array.isArray(data) ? data : data?.docs || [];
 
-    const handleDelete = async () => {
-        if (!deleteCategoryItem) return;
-        try {
-            await deleteCategory(
-                deleteCategoryItem.id
-            );
-            setDeleteCategoryItem(null);
-        } catch (error) {
-            console.error(error);
-        }
-    };
     return (
         <>
             <PageHeader
@@ -84,12 +52,8 @@ const CategoriesList = () => {
                 action={
                     <Button
                         onClick={() => {
-                            setSelectedCategory(
-                                null
-                            );
-                            setShowModal(
-                                true
-                            );
+                            setSelectedCategory(null);
+                            setShowModal(true);
                         }}
                     >
                         Add Category
@@ -99,9 +63,15 @@ const CategoriesList = () => {
 
             <CategoryFilters
                 search={search}
-                setSearch={setSearch}
+                setSearch={(value) => {
+                    setSearch(value);
+                    setPage(1);
+                }}
                 status={status}
-                setStatus={setStatus}
+                setStatus={(value) => {
+                    setStatus(value);
+                    setPage(1);
+                }}
             />
             {categories.length === 0 ? (
                 <EmptyState
@@ -112,58 +82,39 @@ const CategoriesList = () => {
                 <CategoryTable
                     categories={categories}
                     onEdit={(category) => {
-                        setSelectedCategory(
-                            category
-                        );
-                        setShowModal(
-                            true
-                        );
+                        setSelectedCategory(category);
+                        setShowModal(true);
                     }}
-                    onDelete={
-                        setDeleteCategoryItem
-                    }
+                    onDelete={setDeleteCategoryItem}
                 />
             )}
 
             <PaginationControls
-                page={
-                    data?.page || page
-                }
-                hasPrevPage={
-                    data?.hasPrevPage
-                }
-                hasNextPage={
-                    data?.hasNextPage
-                }
-                onPrevious={() =>
-                    setPage((p) => p - 1)
-                }
-                onNext={() =>
-                    setPage((p) => p + 1)
-                }
+                page={data?.page || page}
+                hasPrevPage={data?.hasPrevPage}
+                hasNextPage={data?.hasNextPage}
+                onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+                onNext={() => setPage((p) => p + 1)}
             />
 
             <CategoryModal
+                key={selectedCategory?._id || "new"}
                 show={showModal}
-                handleClose={() =>
-                    setShowModal(false)
-                }
-                category={
-                    selectedCategory
-                }
+                handleClose={() => {
+                    setShowModal(false);
+                    setSelectedCategory(null);
+                }}
+                category={selectedCategory}
             />
 
-            <ConfirmDeleteModal
+            <DeleteCategoryModal
                 show={!!deleteCategoryItem}
-                handleClose={() =>
-                    setDeleteCategoryItem(
-                        null
-                    )
-                }
-                title="Delete Category"
-                message={`Are you sure you want to delete "${deleteCategoryItem?.name}"?`}
-                loading={false}
-                onConfirm={handleDelete}
+                handleClose={() => setDeleteCategoryItem(null)}
+                category={deleteCategoryItem}
+                onDeleted={() => {
+                    toast.success("Category deleted successfully.");
+                    queryClient.invalidateQueries({ queryKey: ["categories"] });
+                }}
             />
         </>
     );
