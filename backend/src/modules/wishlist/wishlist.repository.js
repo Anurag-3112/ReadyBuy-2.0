@@ -23,12 +23,7 @@ export const getWishlistRepository =
         return await Wishlist.find({
             user: userId,
         })
-            .populate({
-                path: "product",
-                populate: {
-                    path: "category",
-                },
-            })
+            .populate("product")
             .sort({
                 createdAt: -1,
             });
