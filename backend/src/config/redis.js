@@ -3,7 +3,7 @@ import config from "./env.js";
 
 let redis = null;
 
-if (config.redis.url) {
+if (config.redis?.url) {
     redis = new Redis(config.redis.url);
 
     redis.on("connect", () => {
